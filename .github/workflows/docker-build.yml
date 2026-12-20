@@ -50,3 +50,28 @@ jobs:
           context: ./app
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/devops-app:latest,${{ secrets.DOCKERHUB_USERNAME }}/devops-app:${{ github.sha }}
+
+  deploy-to-kubernetes:
+    name: Deploy to Local Minikube
+    needs: build-and-push
+    runs-on: [self-hosted, Windows, X64, minikube]
+
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Check Kubernetes connection
+        run: |
+          kubectl config current-context
+          kubectl get nodes
+
+      - name: Deploy new Docker image
+        run: |
+          kubectl set image deployment/devops-app-deployment devops-app-container=pranav1502/devops-app:${{ github.sha }}
+
+      - name: Verify Kubernetes rollout
+        run: |
+          kubectl rollout status deployment/devops-app-deployment --timeout=180s
+
+      - name: Check running Pods
+        run: |
+          kubectl get pods
